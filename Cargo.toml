@@ -88,7 +88,7 @@ zip = { version = "9.8.1", default-features = false, features = ["deflate"], opt
 tempfile = "3.27.0"
 proptest = "1.12.0"
 # Testing utilities
-rstest = "0.28.0"
+rstest = "0.29.0"
 pretty_assertions = "1.4.1"
 wat = "1.263.0"
 zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
