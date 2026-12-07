@@ -17,7 +17,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  RUST_STABLE: 1.100.0
+  RUST_STABLE: 1.100.1
   RUST_MSRV: 1.95.0
 
 jobs:
