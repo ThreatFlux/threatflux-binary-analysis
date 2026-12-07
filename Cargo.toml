@@ -58,7 +58,7 @@ serde-support = ["dep:serde", "dep:serde_json"]
 # Core dependencies
 thiserror = "2.0.21"
 md-5 = { version = "0.11.0", optional = true }
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 
 # Binary parsing
 goblin = { version = "0.10.7", default-features = false, features = ["alloc"], optional = true }
@@ -69,7 +69,7 @@ capstone = { version = "0.14.0", default-features = false, features = ["full", "
 iced-x86 = { version = "1.22.0", default-features = false, features = ["decoder", "instr_info", "nasm", "std"], optional = true }
 
 # WASM support (optional)
-wasmparser = { version = "0.263.0", default-features = false, features = ["std", "validate"], optional = true }
+wasmparser = { version = "0.264.0", default-features = false, features = ["std", "validate"], optional = true }
 
 # Control flow analysis (optional)
 petgraph = { version = "0.8.3", default-features = false, features = ["graphmap", "std"], optional = true }
@@ -81,17 +81,17 @@ addr2line = { version = "0.27.1", optional = true }
 # Utilities (optional)
 flate2 = { version = "1.1.11", optional = true }
 serde = { version = "1.0.229", features = ["derive"], optional = true }
-serde_json = { version = "1.0.154", optional = true }
-zip = { version = "9.8.1", default-features = false, features = ["deflate"], optional = true }
+serde_json = { version = "1.0.157", optional = true }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"], optional = true }
 
 [dev-dependencies]
 tempfile = "3.27.0"
 proptest = "1.12.0"
 # Testing utilities
-rstest = "0.29.0"
+rstest = "0.29.1"
 pretty_assertions = "1.4.1"
-wat = "1.263.0"
-zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
+wat = "1.264.0"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [package.metadata.docs.rs]
 all-features = true
