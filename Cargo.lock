@@ -935,7 +935,7 @@ dependencies = [
 
 [[package]]
 name = "threatflux-binary-analysis"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "addr2line",
  "capstone",
