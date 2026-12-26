@@ -36,7 +36,10 @@ The release path depends on three settings outside this repository's source:
    release, and a breaking change (<code>!</code> or
    <code>BREAKING CHANGE:</code>) a major release. <code>ci:</code>,
    <code>build:</code>, <code>chore:</code>, <code>docs:</code>, and
-   <code>test:</code> do not release on their own.
+   <code>test:</code> do not release on their own, with one exception: when a
+   dependency requirement that the published crate ships changed since the last
+   tag, a patch release is proposed. Changes to <code>Cargo.lock</code> or
+   development dependencies alone still release nothing.
 2. When the <code>CI</code> and <code>Security</code> workflows both pass on
    the new <code>main</code> commit, <code>Auto Release</code> calls the
    ThreatFlux reusable auto-release workflow. The GitHub App opens or refreshes
