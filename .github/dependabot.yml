@@ -4,7 +4,8 @@ multi-ecosystem-groups:
   nightly-dependencies:
     schedule:
       interval: cron
-      cronjob: "0 9 * * *"
+      # Mondays, so releases are out before the crates that use this one update on Fridays.
+      cronjob: "0 6 * * 1"
       timezone: Etc/UTC
     commit-message:
       prefix: deps
