@@ -18,7 +18,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  RUST_STABLE: 1.100.1
+  RUST_STABLE: 1.101.0
 
 jobs:
   supply-chain:
