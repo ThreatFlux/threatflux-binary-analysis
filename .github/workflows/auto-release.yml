@@ -81,7 +81,7 @@ jobs:
       actions: write # Dispatches release.yml if a release falls back to GITHUB_TOKEN.
       contents: write # Pushes the release proposal branch and tag, and creates the GitHub Release.
       pull-requests: write # Required by the reusable workflow's release-PR mode.
-    uses: ThreatFlux/github_actions/.github/workflows/reusable-auto-release.yml@b05fb9dc0d2aa67ef3bb4c8af5302f40a9f2847f  # v0.8.0
+    uses: ThreatFlux/github_actions/.github/workflows/reusable-auto-release.yml@d4d335dabff8c5ca0462792affc779eae4650f36  # v0.9.0
     with:
       bump: ${{ github.event.inputs.version_bump || 'auto' }}
       # Repositories that use this crate only see a changed requirement once it is published.
