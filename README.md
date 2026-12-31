@@ -214,7 +214,11 @@ A byte range does not carry the byte order of its instructions. MIPS, PowerPC, a
 ARM code can be big-endian, and a disassembler from <code>new</code> or
 <code>with_config</code> decodes bytes as little-endian. Create it with
 <code>for_binary</code> for ranges of a parsed file, or set the order of bytes that
-come without a file:
+come without a file.
+
+Both methods come with the first release after 0.4.4. Version 0.4.4 and earlier
+decode every file as little-endian and do not have them, so until that release the
+example needs a checkout of this repository, or a Git dependency on it:
 
 ```rust
 use threatflux_binary_analysis::{

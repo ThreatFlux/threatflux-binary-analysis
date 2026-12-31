@@ -220,8 +220,8 @@ threatflux-binary-analysis = { version = "0.4", features = ["disasm-capstone", "
 
 - <code>new(architecture)</code>
 - <code>with_config(architecture, config)</code>
-- <code>for_binary(binary, config)</code>
-- <code>with_endianness(endian)</code>
+- <code>for_binary(binary, config)</code> (releases after 0.4.4)
+- <code>with_endianness(endian)</code> (releases after 0.4.4)
 - <code>disassemble(data, base_address)</code>
 - <code>disassemble_at(data, base_address, length)</code>
 - <code>disassemble_section(binary, section_name)</code>
@@ -234,6 +234,9 @@ end-exclusive address cannot be represented by <code>u64</code>.
 In Auto mode, x86/x86-64 prefers iced when it is compiled; otherwise it uses
 Capstone. Non-x86 input requires Capstone. The current Capstone adapter supports
 x86, x86-64, ARM, ARM64, MIPS32/64, and PowerPC32/64. The iced adapter supports x86 and x86-64.
+
+Version 0.4.4 and earlier decode all code as little-endian. The releases after it
+follow the byte order of the code:
 
 MIPS, PowerPC, and ARM code can be big-endian. The high-level helper, both graph
 analyzers, <code>disassemble_section</code>, and <code>for_binary</code> take the

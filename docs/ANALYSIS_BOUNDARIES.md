@@ -106,7 +106,8 @@ Disassembly is a separate, feature-gated operation:
   PowerPC32/64. It takes the instruction byte order from a parsed file, which is
   that of the file's data except for ARM BE8 and AArch64: their instructions are
   little-endian even when the data is big-endian. Raw bytes are decoded as
-  little-endian unless a byte order is set;
+  little-endian unless a byte order is set. Version 0.4.4 and earlier decode
+  everything as little-endian;
 - <code>DisassemblyConfig::max_instructions</code> bounds decoded instruction
   count for a direct operation;
 - <code>AnalysisConfig::max_analysis_size</code> rejects oversized inputs in
