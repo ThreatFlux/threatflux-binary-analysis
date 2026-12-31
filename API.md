@@ -1,8 +1,8 @@
 # ThreatFlux Binary Analysis API Guide
 
-This guide describes the public API of the 0.3 line, published on crates.io
-since 0.3.0 (2026-08-03). See
-[Migrating to 0.3](docs/MIGRATING_TO_0.3.md) for intentional API changes.
+This guide describes the public API of the 0.4 line. See
+[Migrating from 0.2 to 0.3](docs/MIGRATING_TO_0.3.md) for the last breaking API
+changes; 0.4 added the versioned PE static metadata API without removing any.
 Generated Rust documentation remains the item-by-item reference:
 
 ```console
@@ -84,7 +84,8 @@ WebAssembly parsing share public hard ceilings of
 <code>formats::MAX_OWNED_NAME_BYTES</code> (32 MiB of copied names per parse).
 Inputs above a ceiling return <code>InvalidData</code>. JAR preflight separately
 limits the central directory to 50,000 entries before <code>zip</code> builds its
-file table.
+file table; see [Format detection](#format-detection) for what happens to a
+larger archive.
 
 ### EnrichedBinaryFile and StaticMetadataReport
 
@@ -145,7 +146,11 @@ Java feature is enabled.
   magic can be detected without their parser feature; a subsequent parse then
   returns <code>UnsupportedFormat</code>.
 - A ZIP is treated as Java only when a <code>.class</code> entry is found.
-- JAR inspection rejects archives with more than 50,000 entries.
+- An archive with more than 50,000 entries, a ZIP64 archive, or a multi-disk
+  archive is not inspected as a JAR, so detection returns
+  <code>BinaryFormat::Raw</code>. Calling <code>formats::parse_binary</code> with
+  <code>BinaryFormat::Java</code> on the same bytes returns
+  <code>InvalidData</code>.
 - An MZ prefix without a valid checked PE signature falls through to raw data.
 
 Use an explicit application allowlist after parsing. Classification as raw data
@@ -208,10 +213,7 @@ remains unset through this path. Call the security module directly when needed.
 Enable one or both engines:
 
 ```toml
-threatflux-binary-analysis = {
-    version = "0.3",
-    features = ["disasm-capstone", "disasm-iced"]
-}
+threatflux-binary-analysis = { version = "0.4", features = ["disasm-capstone", "disasm-iced"] }
 ```
 
 <code>Disassembler</code> provides:
@@ -229,8 +231,9 @@ end-exclusive address cannot be represented by <code>u64</code>.
 
 In Auto mode, x86/x86-64 prefers iced when it is compiled; otherwise it uses
 Capstone. Non-x86 input requires Capstone. The current Capstone adapter supports
-x86, x86-64, ARM, ARM64, MIPS32/64, and PowerPC32/64. The iced adapter supports
-x86 and x86-64.
+x86, x86-64, ARM, ARM64, MIPS32/64, and PowerPC32/64. It always decodes
+little-endian instructions, so code from a big-endian MIPS or PowerPC image yields
+wrong or missing instructions. The iced adapter supports x86 and x86-64.
 
 <code>disassemble_section</code> and the high-level binary helper resolve
 checked file-backed section ranges against <code>BinaryFile</code>'s full owned
@@ -249,10 +252,12 @@ The <code>control-flow</code> feature enables Capstone as well as the two
 analysis modules.
 
 <code>ControlFlowAnalyzer</code> discovers functions from parsed function
-symbols, falling back to an estimated entry-point function in limited cases. It
-then disassembles checked ranges from the full owned bytes, splits basic blocks,
-and computes graph and complexity fields. <code>CallGraphAnalyzer</code> uses
-similar function discovery and direct-call extraction.
+symbols that have a nonzero size. When there are none, it uses the entry point
+with an estimated size of 1,000 bytes. It then disassembles checked ranges from
+the full owned bytes, splits basic blocks, and computes graph and complexity
+fields. <code>CallGraphAnalyzer</code> uses the same symbols, always adds the entry
+point when there is one, and extracts direct calls. Mach-O symbols carry no size,
+so for Mach-O input both analyzers have only the entry point to start from.
 
 The low-level analyzers reject work above explicit aggregate limits rather than
 returning a truncated graph:

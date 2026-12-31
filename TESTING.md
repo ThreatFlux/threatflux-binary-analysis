@@ -19,7 +19,8 @@ make feature-check
 <code>make check</code> covers formatting, all-feature Clippy, rustdoc, and
 default/no-default all-target compilation. <code>make test</code> runs the
 all-feature suite. <code>make security</code> runs dependency/advisory policy,
-and <code>make feature-check</code> exercises the feature power set.
+and <code>make feature-check</code> compiles every combination of up to two
+features.
 
 Run the full pre-PR contract with:
 
@@ -27,8 +28,8 @@ Run the full pre-PR contract with:
 make ci
 ```
 
-CI runs all-feature tests on Linux, Windows, and macOS, validates the 1.95.0
-MSRV, and checks the feature power set.
+CI runs all-feature tests on Linux, Windows, and macOS, compiles the crate with
+the 1.95.0 MSRV, and runs the same feature check.
 
 ## Test organization
 
@@ -46,7 +47,7 @@ include:
 | Area                              | Targets                                                                                                                                                      |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Top-level API and shared types    | <code>analyzer_test</code>, <code>types_test</code>, <code>integration_test</code>                                                                           |
-| Detection and parser behavior     | <code>format*detection_test</code>, <code>elf_test</code>, <code>macho_test</code>, <code>wasm_test</code>, and the <code>unit*\*\_test</code> parser suites |
+| Detection and parser behavior     | <code>format_detection_test</code>, <code>elf_test</code>, <code>macho_test</code>, <code>wasm_test</code>, and the `unit_*_test` parser suites              |
 | Disassembly and graphs            | <code>iced_disasm_test</code>, <code>control_flow_test</code>, <code>enhanced_analysis_integration_test</code>                                               |
 | Robustness                        | <code>unit_property_based_test</code> and its checked-in Proptest regression seeds                                                                           |
 | Timing/stress-oriented assertions | <code>integration_performance_test</code>                                                                                                                    |
@@ -97,7 +98,7 @@ cargo test --locked --no-default-features --features serde-support
 
 The <code>control-flow</code> feature enables Capstone automatically.
 
-For exhaustive pairwise feature validation, install cargo-hack and run the same
+To check every pair of features, install cargo-hack and run the same
 command as the Makefile/CI:
 
 ```console

@@ -16,6 +16,7 @@ The Makefile uses these optional Cargo tools:
 - <code>cargo-deny</code> for dependency policy
 - <code>cargo-hack</code> for feature combinations
 - <code>cargo-llvm-cov</code> for coverage
+- <code>cargo-cyclonedx</code> for the release SBOM
 
 Install the standard Rust components:
 
@@ -72,7 +73,8 @@ make feature-check
 <code>make check</code> verifies formatting, all-feature Clippy, rustdoc, and
 default/no-default all-target compilation. <code>make test</code> runs the
 all-feature suite. <code>make security</code> runs RustSec and dependency policy
-checks. <code>make feature-check</code> exercises the Cargo feature power set.
+checks. <code>make feature-check</code> compiles every combination of up to two
+Cargo features.
 
 Before opening a pull request, run the complete contract:
 

@@ -96,7 +96,7 @@ impl EnrichedAnalysisResult {
 #[cfg_attr(feature = "serde-support", derive(Serialize, Deserialize))]
 #[non_exhaustive]
 pub struct StaticMetadataReport {
-    /// Wire schema revision. Revision 1 is defined by KAN-2979.
+    /// Wire schema revision; see [`STATIC_METADATA_SCHEMA_REVISION`].
     pub schema_revision: u32,
     /// Frozen extraction-algorithm revision, or zero for migrated legacy data.
     #[cfg_attr(feature = "serde-support", serde(default))]

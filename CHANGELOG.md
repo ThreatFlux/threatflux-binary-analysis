@@ -6,6 +6,8 @@ All notable changes are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-20
+
 ### Added
 
 - Added the additive schema-v1 PE static-metadata report and one-parse enriched
@@ -21,6 +23,16 @@ All notable changes are documented here. This project follows
 
 ### Changed
 
+- Kept legacy `BinaryFile`, `BinaryAnalyzer`, `AnalysisResult`, public parser
+  traits, and their serialized shapes unchanged. Only `StaticMetadataReport`
+  is a persistable enriched projection; the convenience result deliberately
+  does not implement `Serialize`, preventing section previews or instruction
+  bytes from entering that report.
+
+## [0.3.2] - 2026-11-12
+
+### Changed
+
 - Consolidated dependency updates onto the latest stable crate releases,
   including `zip` 9.0.5, `wasmparser` 0.262.0, `wat` 1.262.0, and `rstest`
   0.28.0, and refreshed the transitive lockfile.
@@ -29,11 +41,6 @@ All notable changes are documented here. This project follows
 - Adapted JAR entry-name decoding to zip 9's fallible API and checked the
   unchecked code-section ranges exposed by wasmparser 0.262 before reporting
   section metadata.
-- Kept legacy `BinaryFile`, `BinaryAnalyzer`, `AnalysisResult`, public parser
-  traits, and their serialized shapes unchanged. Only `StaticMetadataReport`
-  is a persistable enriched projection; the convenience result deliberately
-  does not implement `Serialize`, preventing section previews or instruction
-  bytes from entering that report.
 
 ## [0.3.1] - 2026-10-06
 
@@ -206,7 +213,9 @@ All notable changes are documented here. This project follows
 
 - Example and Clippy compatibility issues in the initial release series.
 
-[Unreleased]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.4.4...HEAD
+[0.4.0]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.3.3...v0.4.0
+[0.3.2]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/0.2.0...v0.3.0
 [0.2.0]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/0.1.9...0.2.0

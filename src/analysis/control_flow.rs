@@ -14,10 +14,6 @@ use crate::{
 };
 use std::collections::{HashMap, HashSet};
 
-// Note: petgraph integration planned for future advanced CFG analysis
-// #[cfg(feature = "control-flow")]
-// use petgraph::{Directed, Graph};
-
 /// Control flow analyzer
 #[derive(Clone)]
 pub struct ControlFlowAnalyzer {

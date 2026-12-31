@@ -103,7 +103,8 @@ Disassembly is a separate, feature-gated operation:
 
 - iced-x86 accepts x86 and x86-64;
 - the Capstone adapter accepts x86/x86-64, ARM/ARM64, MIPS32/64, and
-  PowerPC32/64;
+  PowerPC32/64, and always decodes little-endian instructions, so
+  big-endian MIPS or PowerPC code yields wrong or missing instructions;
 - <code>DisassemblyConfig::max_instructions</code> bounds decoded instruction
   count for a direct operation;
 - <code>AnalysisConfig::max_analysis_size</code> rejects oversized inputs in
@@ -130,8 +131,8 @@ semantics.
 
 ## Graph-analysis boundary
 
-Control-flow and call-graph construction depend on discovered function symbols
-or a limited entry-point fallback. Stripped binaries, missing entry points,
+Control-flow and call-graph construction depend on function symbols with a
+nonzero size or a limited entry-point fallback. Stripped binaries, missing entry points,
 invalid file ranges, and analysis budgets can therefore yield empty or partial
 graphs.
 
@@ -209,9 +210,11 @@ resource names share these record/name budgets with the ordinary PE projection
 within an enriched parse. A post-parse enrichment limit is reported on that
 field without discarding successfully extracted sibling outcomes.
 
-JAR central-directory preflight has an additional 50,000-entry ceiling and
-rejects ZIP64 and multi-disk archives. Exceeding any hard parser ceiling returns
-an error. These limits bound specific amplification paths; they are not a total
+Exceeding one of these ceilings returns an error. JAR central-directory
+preflight has an additional 50,000-entry ceiling and does not accept ZIP64 or
+multi-disk archives. Format detection uses the same preflight, so
+<code>BinaryFile::parse</code> classifies such an archive as raw data rather than
+returning an error. These limits bound specific amplification paths; they are not a total
 heap, CPU, recursion, or wall-time budget.
 
 ## Untrusted-input deployment
@@ -289,8 +292,9 @@ denied by the OS.
 
 ## Archive and compression limits
 
-JAR detection opens ZIP metadata, iterates entries, and rejects more than
-50,000 entries. It does not decompress class bodies. The compression helper
+JAR detection opens ZIP metadata and iterates entries. It skips an archive that
+declares more than 50,000 entries, which then parses as raw data. It does not
+decompress class bodies. The compression helper
 supports a caller-selected expanded-output ceiling; its convenience function
 uses a 64 MiB default.
 
