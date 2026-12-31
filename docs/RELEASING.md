@@ -52,10 +52,11 @@ The release path depends on three settings outside this repository's source:
 3. After <code>CI</code> and <code>Security</code> pass on the merged
    <code>main</code> commit, <code>Auto Release</code> checks that its manifest
    version covers the strongest conventional-commit bump since the last stable
-   tag. If more changes require a higher version, merge a reviewed version
-   correction before retrying. Auto Release then tags the tested commit with
-   <code>v&lt;version&gt;</code> and creates the GitHub Release. The App-pushed
-   tag starts <code>release.yml</code> through its
+   tag. If more changes require a higher version, merge a reviewed correction of
+   the version and of its <code>CHANGELOG.md</code> heading before retrying.
+   Auto Release then tags the tested commit with <code>v&lt;version&gt;</code> and
+   creates the GitHub Release. The App-pushed tag starts
+   <code>release.yml</code> through its
    <code>push: tags</code> trigger, so nothing is dispatched and the release
    workflow runs exactly once. Only if a release falls back to
    <code>GITHUB_TOKEN</code>, whose tag pushes start no workflows, does Auto

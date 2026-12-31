@@ -336,6 +336,45 @@ fn arm_instructions_follow_the_be8_flag() {
     check_binary(&ARM, Endianness::Big, Endianness::Little, EF_ARM_BE8);
 }
 
+/// `EF_ARM_BE8` is a flag of 32-bit ARM headers. Other files can have the same bytes there.
+#[test]
+fn an_arm_hint_reads_the_be8_flag_only_from_arm_files() {
+    let hint = AnalysisConfig {
+        architecture_hint: Some(Architecture::Arm),
+        ..AnalysisConfig::default()
+    };
+    // ARM code in files that say that they are for another machine
+    let wide = Program {
+        architecture: Architecture::Mips64,
+        machine: MIPS64.machine,
+        ..ARM
+    };
+    let narrow = Program {
+        architecture: Architecture::Mips,
+        machine: MIPS.machine,
+        ..ARM
+    };
+    let mut large_offset = elf(&wide, Endianness::Big, Endianness::Big, 0);
+    // The offset of the program headers in a 64-bit file, which has none
+    large_offset[32..40].copy_from_slice(&u64::from(EF_ARM_BE8).to_be_bytes());
+    let files = [
+        ("64-bit file", large_offset),
+        (
+            "other machine",
+            elf(&narrow, Endianness::Big, Endianness::Big, EF_ARM_BE8),
+        ),
+        (
+            "ARM file",
+            elf(&ARM, Endianness::Big, Endianness::Little, EF_ARM_BE8),
+        ),
+    ];
+    for (context, file) in files {
+        let binary = BinaryFile::parse(&file).unwrap();
+        let instructions = disassemble_binary(&binary, &hint).unwrap();
+        assert_program(&ARM, &instructions, context);
+    }
+}
+
 #[test]
 fn unspecified_byte_order_stays_little_endian() {
     for program in [MIPS, MIPS64, PPC, PPC64, ARM, ARM64] {

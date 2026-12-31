@@ -268,15 +268,32 @@ pub(crate) fn instruction_endianness(
     endian
 }
 
-/// Whether a big-endian 32-bit ELF header has `EF_ARM_BE8`, the mark that the
-/// linker stored the instructions in little-endian order (ARM ELF ABI).
+/// Whether a big-endian ELF file is a 32-bit ARM file with `EF_ARM_BE8`, the mark
+/// that the linker stored the instructions in little-endian order (ARM ELF ABI).
+///
+/// An architecture hint can ask for ARM code in any file, and the flags of other
+/// files have another meaning or another place.
 fn is_arm_be8(data: &[u8]) -> bool {
+    const CLASS_OFFSET: usize = 4;
+    const ELFCLASS32: u8 = 1;
+    const MACHINE_OFFSET: usize = 18;
+    const EM_ARM: u16 = 40;
     const FLAGS_OFFSET: usize = 36;
     const EF_ARM_BE8: u32 = 0x0080_0000;
 
-    data.get(FLAGS_OFFSET..)
-        .and_then(|tail| tail.first_chunk())
-        .is_some_and(|flags| u32::from_be_bytes(*flags) & EF_ARM_BE8 != 0)
+    let Some(header) = data.first_chunk::<{ FLAGS_OFFSET + 4 }>() else {
+        return false;
+    };
+    let machine = [header[MACHINE_OFFSET], header[MACHINE_OFFSET + 1]];
+    let flags = [
+        header[FLAGS_OFFSET],
+        header[FLAGS_OFFSET + 1],
+        header[FLAGS_OFFSET + 2],
+        header[FLAGS_OFFSET + 3],
+    ];
+    header[CLASS_OFFSET] == ELFCLASS32
+        && u16::from_be_bytes(machine) == EM_ARM
+        && u32::from_be_bytes(flags) & EF_ARM_BE8 != 0
 }
 
 /// Resolve a checked file-backed range within a section.
