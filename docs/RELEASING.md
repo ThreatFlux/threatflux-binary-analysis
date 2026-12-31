@@ -94,7 +94,7 @@ gh workflow run auto-release.yml --ref main -f version_bump=auto -f dry_run=true
 
 # Build every target, package the crate, generate the SBOM, and run
 # `cargo publish --dry-run` for the commit on main. Replace 0.4.5 with the version
-# to rehearse; the workflow accepts only a numeric version.
+# to rehearse; the workflow rejects placeholders such as X.Y.Z.
 gh workflow run release.yml --ref main -f version=0.4.5 -f dry_run=true
 ```
 

@@ -242,7 +242,9 @@ data is big-endian and whose instructions are not. AArch64 instructions are alwa
 little-endian. <code>disassemble</code> and <code>disassemble_at</code> on a
 disassembler made with <code>new</code> or <code>with_config</code> see only bytes
 and decode them as little-endian; set <code>with_endianness</code> for big-endian
-code.
+code. <code>disassemble_section</code> follows the binary it is given, even on a
+disassembler made with <code>for_binary</code> from another file, unless
+<code>with_endianness</code> set an order, which always wins.
 
 The high-level helper returns no instructions for raw input, even with an
 architecture hint, because a raw file has no executable section. Decode raw bytes

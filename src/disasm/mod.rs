@@ -63,6 +63,8 @@ pub struct Disassembler {
     architecture: Architecture,
     /// Byte order of the instructions; `Unknown` until a caller or binary says.
     endian: Endianness,
+    /// Whether a caller set `endian`, so that it wins over that of a binary.
+    explicit_endian: bool,
 }
 
 impl Disassembler {
@@ -77,27 +79,37 @@ impl Disassembler {
             config,
             architecture,
             endian: Endianness::Unknown,
+            explicit_endian: false,
         })
     }
 
     /// Create a disassembler for the architecture and instruction byte order of
     /// a parsed binary
+    ///
+    /// [`Self::disassemble`] and [`Self::disassemble_at`] use that byte order for
+    /// raw bytes. [`Self::disassemble_section`] follows the binary it is given, so
+    /// the disassembler can be reused for another file of the same architecture.
     pub fn for_binary(binary: &BinaryFile, config: DisassemblyConfig) -> Result<Self> {
         let architecture = binary.architecture();
-        Ok(Self::with_config(architecture, config)?
-            .with_endianness(instruction_endianness(binary, architecture)))
+        let mut disassembler = Self::with_config(architecture, config)?;
+        disassembler.endian = instruction_endianness(binary, architecture);
+        Ok(disassembler)
     }
 
     /// Set the byte order of the instructions
     ///
-    /// Without it, or with [`Endianness::Unknown`], [`Self::disassemble_section`]
-    /// follows the binary and the other methods decode little-endian code. It
-    /// matters for ARM, MIPS and PowerPC only: x86 and AArch64 instructions are
-    /// little-endian on every system. A big-endian ARM image of the BE8 kind has
-    /// little-endian instructions, which [`Self::for_binary`] detects.
+    /// This order wins over that of any binary. [`Endianness::Unknown`] takes back
+    /// an order that was set or found before: [`Self::disassemble_section`] then
+    /// follows the binary it is given, and the other methods decode little-endian
+    /// code, as without this call on a disassembler from [`Self::new`].
+    ///
+    /// The order matters for ARM, MIPS and PowerPC only: x86 and AArch64
+    /// instructions are little-endian on every system. A big-endian ARM image of the
+    /// BE8 kind has little-endian instructions, which [`Self::for_binary`] detects.
     #[must_use]
     pub fn with_endianness(mut self, endian: Endianness) -> Self {
         self.endian = endian;
+        self.explicit_endian = endian != Endianness::Unknown;
         self
     }
 
@@ -163,7 +175,7 @@ impl Disassembler {
         for section in binary.sections() {
             if section.name == section_name {
                 let data = section_file_data(binary, section, 0, None)?;
-                if self.endian == Endianness::Unknown {
+                if !self.explicit_endian {
                     return Self::with_config(self.architecture, self.config.clone())?
                         .with_endianness(instruction_endianness(binary, self.architecture))
                         .disassemble(data, section.address);

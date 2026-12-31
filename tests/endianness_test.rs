@@ -365,3 +365,36 @@ fn arm64_instructions_are_little_endian_in_every_file() {
         check_binary(&ARM64, data, Endianness::Little, 0);
     }
 }
+
+#[test]
+fn a_reused_disassembler_follows_each_binary() {
+    let little = elf(&MIPS, Endianness::Little, Endianness::Little, 0);
+    let big = elf(&MIPS, Endianness::Big, Endianness::Big, 0);
+    let little = BinaryFile::parse(&little).unwrap();
+    let big = BinaryFile::parse(&big).unwrap();
+    let section = |disassembler: &Disassembler, binary: &BinaryFile| {
+        disassembler.disassemble_section(binary, ".text").unwrap()
+    };
+
+    for (first, order) in [(&little, Endianness::Little), (&big, Endianness::Big)] {
+        let disassembler = Disassembler::for_binary(first, DisassemblyConfig::default()).unwrap();
+        for binary in [&little, &big, first] {
+            let context = format!("built from {order:?}, reads {:?}", binary.metadata().endian);
+            assert_program(&MIPS, &section(&disassembler, binary), &context);
+        }
+        // Raw bytes keep the order of the first binary
+        let raw = disassembler.disassemble(&encode(&MIPS.words, order), TEXT_ADDRESS);
+        assert_program(&MIPS, &raw.unwrap(), "raw bytes");
+
+        // An explicit order wins, also over that of the first binary
+        let explicit = disassembler.with_endianness(Endianness::Big);
+        assert_program(&MIPS, &section(&explicit, &big), "explicit");
+        assert_ne!(section(&explicit, &little)[0].mnemonic, MIPS.mnemonics[0]);
+
+        // `Unknown` takes the explicit order back
+        let reset = explicit.with_endianness(Endianness::Unknown);
+        for binary in [&little, &big] {
+            assert_program(&MIPS, &section(&reset, binary), "reset");
+        }
+    }
+}
