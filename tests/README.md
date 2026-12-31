@@ -17,6 +17,7 @@ commands, feature matrix, fixture policy, and coverage instructions.
 | <code>integration_test.rs</code>                   | End-to-end parser/analyzer flows across supported formats          |
 | <code>control_flow_test.rs</code>                  | Feature-gated control-flow behavior                                |
 | <code>iced_disasm_test.rs</code>                   | iced-x86 selection and disassembly                                 |
+| <code>endianness_test.rs</code>                    | Instruction byte order in disassembly and graphs                   |
 | <code>enhanced_analysis_integration_test.rs</code> | Control-flow, call-graph, and enhanced-analysis integration        |
 | <code>integration_performance_test.rs</code>       | Stress and timing-oriented assertions run as normal tests          |
 | <code>unit_elf_test.rs</code>                      | Additional ELF structures and malformed inputs                     |

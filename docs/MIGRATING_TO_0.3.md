@@ -1,8 +1,13 @@
 # Migrating from 0.2 to 0.3
 
-This guide covers the breaking changes between 0.2 and 0.3. Version 0.4 only
-adds the versioned PE static metadata API, so the same steps apply when moving
+This guide covers the breaking changes between 0.2 and 0.3. Version 0.4.0 only
+added the versioned PE static metadata API, so the same steps apply when moving
 from 0.2 straight to the current 0.4 line.
+
+Releases after 0.4.4 decode big-endian MIPS, PowerPC, and ARM code in its own byte
+order. If you compare instructions, control-flow graphs, or call graphs with saved
+results, those of such files differ. The [changelog](../CHANGELOG.md) lists this as
+a fix for big-endian files.
 
 The 0.3 line tightens untrusted-input behavior and removes placeholder APIs.
 Review the changes below before updating a dependency requirement.
