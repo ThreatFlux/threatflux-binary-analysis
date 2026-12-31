@@ -126,8 +126,8 @@ State whether a change operates on:
 - heuristic string/name/import rules.
 
 Tests should cover invalid/non-file-backed section ranges, stripped binaries,
-unsupported architectures, instruction limits, and partial analysis. Graph and heuristic
-outputs must be described as best effort unless completeness is demonstrably
+unsupported architectures, both instruction byte orders where the architecture has
+them, instruction limits, and partial analysis. Graph and heuristic outputs must be described as best effort unless completeness is demonstrably
 established.
 
 For security rules, include benign counterexamples and document expected false

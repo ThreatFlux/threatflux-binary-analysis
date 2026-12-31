@@ -48,7 +48,7 @@ include:
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Top-level API and shared types    | <code>analyzer_test</code>, <code>types_test</code>, <code>integration_test</code>                                                                           |
 | Detection and parser behavior     | <code>format_detection_test</code>, <code>elf_test</code>, <code>macho_test</code>, <code>wasm_test</code>, and the `unit_*_test` parser suites              |
-| Disassembly and graphs            | <code>iced_disasm_test</code>, <code>control_flow_test</code>, <code>enhanced_analysis_integration_test</code>                                               |
+| Disassembly and graphs            | <code>iced_disasm_test</code>, <code>endianness_test</code>, <code>control_flow_test</code>, <code>enhanced_analysis_integration_test</code>                 |
 | Robustness                        | <code>unit_property_based_test</code> and its checked-in Proptest regression seeds                                                                           |
 | Timing/stress-oriented assertions | <code>integration_performance_test</code>                                                                                                                    |
 
@@ -124,8 +124,11 @@ symbols/imports/exports, and relevant error variant.
 
 ## Analysis tests
 
-Disassembly tests should state the exact architecture, base address, bytes,
-engine feature, instruction budget, and expected instruction sequence.
+Disassembly tests should state the exact architecture, instruction byte order,
+base address, bytes, engine feature, instruction budget, and expected instruction
+sequence. <code>endianness_test</code> builds small ELF files whose data and
+instructions can differ in byte order; run it with
+<code>cargo test --locked --all-features --test endianness_test</code>.
 
 Control-flow/call-graph tests should distinguish:
 
