@@ -81,6 +81,31 @@ const ARM64: Program = Program {
     mnemonics: ["mov", "bl", "nop", "ret", "ret"],
 };
 
+#[derive(Default)]
+struct SectionHeader {
+    name: u32,
+    kind: u32,
+    flags: u64,
+    address: u64,
+    offset: usize,
+    size: usize,
+    link: u32,
+    info: u32,
+    entry_size: u64,
+}
+
+impl SectionHeader {
+    fn new(name: u32, kind: u32, offset: usize, size: usize) -> Self {
+        Self {
+            name,
+            kind,
+            offset,
+            size,
+            ..Self::default()
+        }
+    }
+}
+
 /// Append integers in one byte order.
 struct Writer {
     bytes: Vec<u8>,
@@ -116,29 +141,17 @@ impl Writer {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn section(
-        &mut self,
-        name: u32,
-        kind: u32,
-        flags: u64,
-        address: u64,
-        offset: usize,
-        size: usize,
-        link: u32,
-        info: u32,
-        entry_size: u64,
-    ) {
-        self.u32(name);
-        self.u32(kind);
-        self.word(flags);
-        self.word(address);
-        self.word(offset as u64);
-        self.word(size as u64);
-        self.u32(link);
-        self.u32(info);
+    fn section(&mut self, section: &SectionHeader) {
+        self.u32(section.name);
+        self.u32(section.kind);
+        self.word(section.flags);
+        self.word(section.address);
+        self.word(section.offset as u64);
+        self.word(section.size as u64);
+        self.u32(section.link);
+        self.u32(section.info);
         self.word(4);
-        self.word(entry_size);
+        self.word(section.entry_size);
     }
 
     fn symbol(&mut self, name: u32, address: u64, size: u64) {
@@ -168,14 +181,42 @@ fn encode(words: &[u32], order: Endianness) -> Vec<u8> {
         .collect()
 }
 
-/// Build an ELF executable whose data and instructions may differ in byte order.
-fn elf(program: &Program, data: Endianness, instructions: Endianness, flags: u32) -> Vec<u8> {
-    let wide = matches!(
+fn is_wide(program: &Program) -> bool {
+    matches!(
         program.architecture,
         Architecture::Mips64 | Architecture::PowerPC64 | Architecture::Arm64
-    );
+    )
+}
+
+/// Start an ELF file with its header, for five sections at `sections_at`.
+fn elf_header(program: &Program, data: Endianness, flags: u32, sections_at: usize) -> Writer {
+    let wide = is_wide(program);
     let big = data == Endianness::Big;
-    let (header, section_header, symbol) = if wide { (64, 64, 24) } else { (52, 40, 16) };
+    let (header, section_header) = if wide { (64, 64) } else { (52, 40) };
+    let mut out = Writer {
+        bytes: b"\x7fELF".to_vec(),
+        big,
+        wide,
+    };
+    out.bytes.extend([1 + u8::from(wide), 1 + u8::from(big), 1]);
+    out.bytes.resize(16, 0);
+    out.u16(2); // ET_EXEC
+    out.u16(program.machine);
+    out.u32(1);
+    out.word(TEXT_ADDRESS);
+    out.word(0);
+    out.word(sections_at as u64);
+    out.u32(flags);
+    for value in [header, 0, 0, section_header, 5, 4] {
+        out.u16(value);
+    }
+    assert_eq!(out.bytes.len(), usize::from(header));
+    out
+}
+
+/// Build an ELF executable whose data and instructions may differ in byte order.
+fn elf(program: &Program, data: Endianness, instructions: Endianness, flags: u32) -> Vec<u8> {
+    let (header, symbol) = if is_wide(program) { (64, 24) } else { (52, 16) };
     let text = encode(&program.words, instructions);
     let strings = b"\0main\0callee\0";
     let names = b"\0.text\0.symtab\0.strtab\0.shstrtab\0";
@@ -185,36 +226,7 @@ fn elf(program: &Program, data: Endianness, instructions: Endianness, flags: u32
     let names_at = strings_at + strings.len();
     let sections_at = names_at + names.len();
 
-    let mut out = Writer {
-        bytes: vec![
-            0x7f,
-            b'E',
-            b'L',
-            b'F',
-            1 + u8::from(wide),
-            1 + u8::from(big),
-            1,
-        ],
-        big,
-        wide,
-    };
-    out.bytes.resize(16, 0);
-    out.u16(2); // ET_EXEC
-    out.u16(program.machine);
-    out.u32(1);
-    out.word(TEXT_ADDRESS);
-    out.word(0);
-    out.word(sections_at as u64);
-    out.u32(flags);
-    out.u16(u16::try_from(header).unwrap());
-    for value in [0, 0] {
-        out.u16(value);
-    }
-    out.u16(u16::try_from(section_header).unwrap());
-    out.u16(5);
-    out.u16(4);
-    assert_eq!(out.bytes.len(), header);
-
+    let mut out = elf_header(program, data, flags, sections_at);
     out.bytes.extend(&text);
     out.bytes.extend(vec![0; symbol]);
     out.symbol(1, TEXT_ADDRESS, 16);
@@ -223,11 +235,26 @@ fn elf(program: &Program, data: Endianness, instructions: Endianness, flags: u32
     out.bytes.extend(names);
     assert_eq!(out.bytes.len(), sections_at);
 
-    out.section(0, 0, 0, 0, 0, 0, 0, 0, 0);
-    out.section(1, 1, 6, TEXT_ADDRESS, header, text.len(), 0, 0, 0);
-    out.section(7, 2, 0, 0, symbols_at, 3 * symbol, 3, 1, symbol as u64);
-    out.section(15, 3, 0, 0, strings_at, strings.len(), 0, 0, 0);
-    out.section(23, 3, 0, 0, names_at, names.len(), 0, 0, 0);
+    let symbols = SectionHeader {
+        link: 3,
+        info: 1,
+        entry_size: symbol as u64,
+        ..SectionHeader::new(7, 2, symbols_at, 3 * symbol)
+    };
+    let code = SectionHeader {
+        flags: 6,
+        address: TEXT_ADDRESS,
+        ..SectionHeader::new(1, 1, header, text.len())
+    };
+    for section in [
+        SectionHeader::new(0, 0, 0, 0),
+        code,
+        symbols,
+        SectionHeader::new(15, 3, strings_at, strings.len()),
+        SectionHeader::new(23, 3, names_at, names.len()),
+    ] {
+        out.section(&section);
+    }
     out.bytes
 }
 

@@ -12,6 +12,11 @@ All notable changes are documented here. This project follows
   `Disassembler::for_binary`, which takes the architecture and the instruction
   byte order from a parsed binary.
 
+### Changed
+
+- Raised the dependency requirements to `thiserror` 2.0.28 and `serde_json`
+  1.0.158.
+
 ### Fixed
 
 - Disassembly, control-flow graphs, and call graphs of big-endian MIPS,
