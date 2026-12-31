@@ -6,6 +6,19 @@ All notable changes are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- Added `Disassembler::with_endianness` for raw code bytes and
+  `Disassembler::for_binary`, which takes the architecture and the instruction
+  byte order from a parsed binary.
+
+### Fixed
+
+- Disassembly, control-flow graphs, and call graphs of big-endian MIPS,
+  PowerPC, and ARM files decode big-endian instructions. They were always read
+  as little-endian, which gave wrong or missing instructions without an error.
+  ARM BE8 and AArch64 code stays little-endian, as their formats define.
+
 ## [0.4.0] - 2026-11-20
 
 ### Added

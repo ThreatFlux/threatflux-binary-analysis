@@ -220,6 +220,8 @@ threatflux-binary-analysis = { version = "0.4", features = ["disasm-capstone", "
 
 - <code>new(architecture)</code>
 - <code>with_config(architecture, config)</code>
+- <code>for_binary(binary, config)</code>
+- <code>with_endianness(endian)</code>
 - <code>disassemble(data, base_address)</code>
 - <code>disassemble_at(data, base_address, length)</code>
 - <code>disassemble_section(binary, section_name)</code>
@@ -231,9 +233,17 @@ end-exclusive address cannot be represented by <code>u64</code>.
 
 In Auto mode, x86/x86-64 prefers iced when it is compiled; otherwise it uses
 Capstone. Non-x86 input requires Capstone. The current Capstone adapter supports
-x86, x86-64, ARM, ARM64, MIPS32/64, and PowerPC32/64. It always decodes
-little-endian instructions, so code from a big-endian MIPS or PowerPC image yields
-wrong or missing instructions. The iced adapter supports x86 and x86-64.
+x86, x86-64, ARM, ARM64, MIPS32/64, and PowerPC32/64. The iced adapter supports x86 and x86-64.
+
+MIPS, PowerPC, and ARM code can be big-endian. The high-level helper, both graph
+analyzers, <code>disassemble_section</code>, and <code>for_binary</code> take the
+instruction byte order from the parsed file. That includes ARM BE8 images, whose
+data is big-endian and whose instructions are not. AArch64 instructions are always
+little-endian. <code>disassemble</code> and <code>disassemble_at</code> on a
+disassembler made with <code>new</code> or <code>with_config</code> see only bytes
+and decode them as little-endian; set <code>with_endianness</code> for big-endian
+code. Raw input carries no byte order, so with an architecture hint it is decoded
+as little-endian too.
 
 <code>disassemble_section</code> and the high-level binary helper resolve
 checked file-backed section ranges against <code>BinaryFile</code>'s full owned

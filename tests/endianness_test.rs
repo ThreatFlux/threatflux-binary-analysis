@@ -1,0 +1,340 @@
+//! Disassembly and graphs follow the byte order of the parsed binary.
+#![cfg(all(feature = "disasm-capstone", feature = "elf"))]
+
+use threatflux_binary_analysis::{
+    AnalysisConfig, BinaryFile,
+    disasm::{Disassembler, DisassemblyConfig, disassemble_binary},
+    types::{Architecture, ControlFlow, Endianness, Instruction},
+};
+
+const TEXT_ADDRESS: u64 = 0x1000;
+const CALLEE: u64 = 0x1010;
+/// ELF header flag: big-endian data, little-endian instructions.
+const EF_ARM_BE8: u32 = 0x0080_0000;
+
+/// A function of four instructions that calls the one-instruction function after it.
+struct Program {
+    architecture: Architecture,
+    machine: u16,
+    words: [u32; 5],
+    mnemonics: [&'static str; 5],
+}
+
+const MIPS: Program = Program {
+    architecture: Architecture::Mips,
+    machine: 8,
+    words: [0x27bd_ffe0, 0x0c00_0404, 0, 0x03e0_0008, 0],
+    mnemonics: ["addiu", "jal", "nop", "jr", "nop"],
+};
+const MIPS64: Program = Program {
+    architecture: Architecture::Mips64,
+    machine: 8,
+    words: [0x67bd_fff0, 0x0c00_0404, 0, 0x03e0_0008, 0],
+    mnemonics: ["daddiu", "jal", "nop", "jr", "nop"],
+};
+const PPC: Program = Program {
+    architecture: Architecture::PowerPC,
+    machine: 20,
+    words: [
+        0x9421_fff0,
+        0x4800_000d,
+        0x6000_0000,
+        0x4e80_0020,
+        0x4e80_0020,
+    ],
+    mnemonics: ["stwu", "bl", "nop", "blr", "blr"],
+};
+const PPC64: Program = Program {
+    architecture: Architecture::PowerPC64,
+    machine: 21,
+    words: [
+        0xf821_ffd1,
+        0x4800_000d,
+        0x6000_0000,
+        0x4e80_0020,
+        0x4e80_0020,
+    ],
+    mnemonics: ["stdu", "bl", "nop", "blr", "blr"],
+};
+const ARM: Program = Program {
+    architecture: Architecture::Arm,
+    machine: 40,
+    words: [
+        0xe3a0_0001,
+        0xeb00_0001,
+        0xe320_f000,
+        0xe12f_ff1e,
+        0xe12f_ff1e,
+    ],
+    mnemonics: ["mov", "bl", "nop", "bx", "bx"],
+};
+const ARM64: Program = Program {
+    architecture: Architecture::Arm64,
+    machine: 183,
+    words: [
+        0xd280_0020,
+        0x9400_0003,
+        0xd503_201f,
+        0xd65f_03c0,
+        0xd65f_03c0,
+    ],
+    mnemonics: ["mov", "bl", "nop", "ret", "ret"],
+};
+
+/// Append integers in one byte order.
+struct Writer {
+    bytes: Vec<u8>,
+    big: bool,
+    wide: bool,
+}
+
+impl Writer {
+    fn u16(&mut self, value: u16) {
+        self.bytes.extend(if self.big {
+            value.to_be_bytes()
+        } else {
+            value.to_le_bytes()
+        });
+    }
+
+    fn u32(&mut self, value: u32) {
+        self.bytes.extend(if self.big {
+            value.to_be_bytes()
+        } else {
+            value.to_le_bytes()
+        });
+    }
+
+    /// A field as wide as the ELF class.
+    fn word(&mut self, value: u64) {
+        if !self.wide {
+            self.u32(u32::try_from(value).unwrap());
+        } else if self.big {
+            self.bytes.extend(value.to_be_bytes());
+        } else {
+            self.bytes.extend(value.to_le_bytes());
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn section(
+        &mut self,
+        name: u32,
+        kind: u32,
+        flags: u64,
+        address: u64,
+        offset: usize,
+        size: usize,
+        link: u32,
+        info: u32,
+        entry_size: u64,
+    ) {
+        self.u32(name);
+        self.u32(kind);
+        self.word(flags);
+        self.word(address);
+        self.word(offset as u64);
+        self.word(size as u64);
+        self.u32(link);
+        self.u32(info);
+        self.word(4);
+        self.word(entry_size);
+    }
+
+    fn symbol(&mut self, name: u32, address: u64, size: u64) {
+        const GLOBAL_FUNCTION: u8 = 0x12;
+        self.u32(name);
+        if self.wide {
+            self.bytes.extend([GLOBAL_FUNCTION, 0]);
+            self.u16(1);
+            self.word(address);
+            self.word(size);
+        } else {
+            self.word(address);
+            self.word(size);
+            self.bytes.extend([GLOBAL_FUNCTION, 0]);
+            self.u16(1);
+        }
+    }
+}
+
+fn encode(words: &[u32], order: Endianness) -> Vec<u8> {
+    words
+        .iter()
+        .flat_map(|word| match order {
+            Endianness::Big => word.to_be_bytes(),
+            _ => word.to_le_bytes(),
+        })
+        .collect()
+}
+
+/// Build an ELF executable whose data and instructions may differ in byte order.
+fn elf(program: &Program, data: Endianness, instructions: Endianness, flags: u32) -> Vec<u8> {
+    let wide = matches!(
+        program.architecture,
+        Architecture::Mips64 | Architecture::PowerPC64 | Architecture::Arm64
+    );
+    let big = data == Endianness::Big;
+    let (header, section_header, symbol) = if wide { (64, 64, 24) } else { (52, 40, 16) };
+    let text = encode(&program.words, instructions);
+    let strings = b"\0main\0callee\0";
+    let names = b"\0.text\0.symtab\0.strtab\0.shstrtab\0";
+
+    let symbols_at = header + text.len();
+    let strings_at = symbols_at + 3 * symbol;
+    let names_at = strings_at + strings.len();
+    let sections_at = names_at + names.len();
+
+    let mut out = Writer {
+        bytes: vec![
+            0x7f,
+            b'E',
+            b'L',
+            b'F',
+            1 + u8::from(wide),
+            1 + u8::from(big),
+            1,
+        ],
+        big,
+        wide,
+    };
+    out.bytes.resize(16, 0);
+    out.u16(2); // ET_EXEC
+    out.u16(program.machine);
+    out.u32(1);
+    out.word(TEXT_ADDRESS);
+    out.word(0);
+    out.word(sections_at as u64);
+    out.u32(flags);
+    out.u16(u16::try_from(header).unwrap());
+    for value in [0, 0] {
+        out.u16(value);
+    }
+    out.u16(u16::try_from(section_header).unwrap());
+    out.u16(5);
+    out.u16(4);
+    assert_eq!(out.bytes.len(), header);
+
+    out.bytes.extend(&text);
+    out.bytes.extend(vec![0; symbol]);
+    out.symbol(1, TEXT_ADDRESS, 16);
+    out.symbol(6, CALLEE, 4);
+    out.bytes.extend(strings);
+    out.bytes.extend(names);
+    assert_eq!(out.bytes.len(), sections_at);
+
+    out.section(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    out.section(1, 1, 6, TEXT_ADDRESS, header, text.len(), 0, 0, 0);
+    out.section(7, 2, 0, 0, symbols_at, 3 * symbol, 3, 1, symbol as u64);
+    out.section(15, 3, 0, 0, strings_at, strings.len(), 0, 0, 0);
+    out.section(23, 3, 0, 0, names_at, names.len(), 0, 0, 0);
+    out.bytes
+}
+
+fn assert_program(program: &Program, instructions: &[Instruction], context: &str) {
+    let mnemonics: Vec<_> = instructions
+        .iter()
+        .map(|instruction| instruction.mnemonic.as_str())
+        .collect();
+    assert_eq!(mnemonics, program.mnemonics, "{context}");
+    assert_eq!(instructions[1].flow, ControlFlow::Call(CALLEE), "{context}");
+}
+
+fn check_binary(program: &Program, data: Endianness, instructions: Endianness, flags: u32) {
+    let context = format!("{} {data:?} data", program.architecture);
+    let binary = BinaryFile::parse(&elf(program, data, instructions, flags)).unwrap();
+    assert_eq!(binary.architecture(), program.architecture, "{context}");
+    assert_eq!(binary.metadata().endian, data, "{context}");
+
+    let all = disassemble_binary(&binary, &AnalysisConfig::default()).unwrap();
+    assert_program(program, &all, &context);
+    let section = Disassembler::new(program.architecture)
+        .unwrap()
+        .disassemble_section(&binary, ".text")
+        .unwrap();
+    assert_program(program, &section, &context);
+    let code = encode(&program.words, instructions);
+    for disassembler in [
+        Disassembler::for_binary(&binary, DisassemblyConfig::default()).unwrap(),
+        Disassembler::new(program.architecture)
+            .unwrap()
+            .with_endianness(instructions),
+    ] {
+        let raw = disassembler.disassemble(&code, TEXT_ADDRESS).unwrap();
+        assert_program(program, &raw, &context);
+    }
+
+    #[cfg(feature = "control-flow")]
+    {
+        use threatflux_binary_analysis::analysis::{call_graph, control_flow};
+
+        let graphs = control_flow::analyze_binary(&binary).unwrap();
+        let main = graphs
+            .iter()
+            .find(|graph| graph.function.name == "main")
+            .unwrap();
+        let mnemonics: Vec<_> = main
+            .basic_blocks
+            .iter()
+            .flat_map(|block| &block.instructions)
+            .map(|instruction| instruction.mnemonic.as_str())
+            .collect();
+        assert_eq!(mnemonics, program.mnemonics[..4], "{context}");
+
+        let calls = call_graph::analyze_binary(&binary).unwrap();
+        assert!(
+            calls
+                .edges
+                .iter()
+                .any(|edge| edge.caller == TEXT_ADDRESS && edge.callee == Some(CALLEE)),
+            "{context}: {:?}",
+            calls.edges
+        );
+    }
+}
+
+#[test]
+fn mips_and_powerpc_follow_the_file_byte_order() {
+    for program in [MIPS, MIPS64, PPC, PPC64] {
+        for order in [Endianness::Little, Endianness::Big] {
+            check_binary(&program, order, order, 0);
+        }
+    }
+}
+
+#[test]
+fn arm_instructions_follow_the_be8_flag() {
+    check_binary(&ARM, Endianness::Little, Endianness::Little, 0);
+    check_binary(&ARM, Endianness::Big, Endianness::Big, 0);
+    check_binary(&ARM, Endianness::Big, Endianness::Little, EF_ARM_BE8);
+}
+
+#[test]
+fn unspecified_byte_order_stays_little_endian() {
+    for program in [MIPS, MIPS64, PPC, PPC64, ARM, ARM64] {
+        let code = encode(&program.words, Endianness::Little);
+        let raw = Disassembler::new(program.architecture)
+            .unwrap()
+            .disassemble(&code, TEXT_ADDRESS)
+            .unwrap();
+        assert_program(&program, &raw, "unspecified");
+    }
+}
+
+#[test]
+fn an_explicit_byte_order_wins_over_the_binary() {
+    let file = elf(&PPC, Endianness::Little, Endianness::Big, 0);
+    let instructions = Disassembler::new(PPC.architecture)
+        .unwrap()
+        .with_endianness(Endianness::Big)
+        .disassemble_section(&BinaryFile::parse(&file).unwrap(), ".text")
+        .unwrap();
+    assert_program(&PPC, &instructions, "explicit");
+}
+
+#[test]
+fn arm64_instructions_are_little_endian_in_every_file() {
+    for data in [Endianness::Little, Endianness::Big] {
+        check_binary(&ARM64, data, Endianness::Little, 0);
+    }
+}

@@ -103,8 +103,8 @@ Disassembly is a separate, feature-gated operation:
 
 - iced-x86 accepts x86 and x86-64;
 - the Capstone adapter accepts x86/x86-64, ARM/ARM64, MIPS32/64, and
-  PowerPC32/64, and always decodes little-endian instructions, so
-  big-endian MIPS or PowerPC code yields wrong or missing instructions;
+  PowerPC32/64, and follows the byte order of a parsed file; raw bytes
+  without one are decoded as little-endian;
 - <code>DisassemblyConfig::max_instructions</code> bounds decoded instruction
   count for a direct operation;
 - <code>AnalysisConfig::max_analysis_size</code> rejects oversized inputs in

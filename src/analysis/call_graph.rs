@@ -360,8 +360,8 @@ impl CallGraphAnalyzer {
                     return Ok(Vec::new());
                 }
 
-                let disassembler = Disassembler::with_config(
-                    binary.architecture(),
+                let disassembler = Disassembler::for_binary(
+                    binary,
                     DisassemblyConfig {
                         max_instructions,
                         ..DisassemblyConfig::default()
