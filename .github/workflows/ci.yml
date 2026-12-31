@@ -165,7 +165,7 @@ jobs:
       - name: Install cargo-hack
         uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
-          tool: cargo-hack@0.6.46
+          tool: cargo-hack@0.6.48
 
       - name: Check feature combinations
         run: cargo hack check --feature-powerset --depth 2 --locked
@@ -192,7 +192,7 @@ jobs:
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
-          tool: cargo-llvm-cov@0.9.1
+          tool: cargo-llvm-cov@0.9.4
 
       - name: Generate coverage
         run: cargo llvm-cov --workspace --all-features --locked --lcov --output-path lcov.info
@@ -203,4 +203,4 @@ jobs:
           fail_ci_if_error: true
           files: lcov.info
           use_oidc: true
-          version: v11.3.2
+          version: v11.4.0
