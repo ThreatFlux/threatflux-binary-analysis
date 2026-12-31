@@ -244,7 +244,11 @@ disassembler made with <code>new</code> or <code>with_config</code> see only byt
 and decode them as little-endian; set <code>with_endianness</code> for big-endian
 code. <code>disassemble_section</code> follows the binary it is given, even on a
 disassembler made with <code>for_binary</code> from another file, unless
-<code>with_endianness</code> set an order, which always wins.
+<code>with_endianness</code> set an order. <code>Endianness::Little</code> and
+<code>Endianness::Big</code> win over any binary. <code>Endianness::Unknown</code>
+clears the order: <code>disassemble_section</code> follows its binary again, and
+<code>disassemble</code> and <code>disassemble_at</code> decode little-endian code,
+also on a disassembler made with <code>for_binary</code>.
 
 The high-level helper returns no instructions for raw input, even with an
 architecture hint, because a raw file has no executable section. Decode raw bytes

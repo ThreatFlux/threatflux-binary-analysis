@@ -103,8 +103,10 @@ Disassembly is a separate, feature-gated operation:
 
 - iced-x86 accepts x86 and x86-64;
 - the Capstone adapter accepts x86/x86-64, ARM/ARM64, MIPS32/64, and
-  PowerPC32/64, and follows the byte order of a parsed file; raw bytes
-  without one are decoded as little-endian;
+  PowerPC32/64. It takes the instruction byte order from a parsed file, which is
+  that of the file's data except for ARM BE8 and AArch64: their instructions are
+  little-endian even when the data is big-endian. Raw bytes are decoded as
+  little-endian unless a byte order is set;
 - <code>DisassemblyConfig::max_instructions</code> bounds decoded instruction
   count for a direct operation;
 - <code>AnalysisConfig::max_analysis_size</code> rejects oversized inputs in

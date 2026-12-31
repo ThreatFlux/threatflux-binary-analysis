@@ -210,6 +210,32 @@ prints the preview directly and can therefore be partial; production callers
 can use <code>Disassembler::disassemble_section</code> or pass a validated byte
 range to <code>disassemble</code>.
 
+A byte range does not carry the byte order of its instructions. MIPS, PowerPC, and
+ARM code can be big-endian, and a disassembler from <code>new</code> or
+<code>with_config</code> decodes bytes as little-endian. Create it with
+<code>for_binary</code> for ranges of a parsed file, or set the order of bytes that
+come without a file:
+
+```rust
+use threatflux_binary_analysis::{
+    BinaryFile, Result,
+    disasm::{Disassembler, DisassemblyConfig},
+    types::{Architecture, Endianness, Instruction},
+};
+
+// A checked range of a parsed file
+fn from_file(binary: &BinaryFile, code: &[u8], address: u64) -> Result<Vec<Instruction>> {
+    Disassembler::for_binary(binary, DisassemblyConfig::default())?.disassemble(code, address)
+}
+
+// Big-endian MIPS code without a file
+fn from_bytes(code: &[u8], address: u64) -> Result<Vec<Instruction>> {
+    Disassembler::new(Architecture::Mips)?
+        .with_endianness(Endianness::Big)
+        .disassemble(code, address)
+}
+```
+
 ## Security and resource boundaries
 
 Treat every parsed file as adversarial:
