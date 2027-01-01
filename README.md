@@ -13,12 +13,25 @@ metadata, sections, symbols, imports, and exports. Optional Cargo features add
 disassembly, control-flow reconstruction, entropy measurements, symbol
 demangling, JSON support, and graph output.
 
-Upgrading from 0.2.0? See the [migration guide](docs/MIGRATING_TO_0.3.md).
+Upgrading from 0.2? See the [migration guide](docs/MIGRATING_TO_0.3.md).
 
 This is a static-analysis building block, not a malware verdict engine or an
 execution sandbox. Its security findings, packing indicators, and control-flow
 results are heuristics that can produce false positives, false negatives, or
 incomplete output.
+
+## Table of contents
+
+- [What is implemented](#what-is-implemented)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Examples](#examples)
+- [Security and resource boundaries](#security-and-resource-boundaries)
+- [Documentation](#documentation)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## What is implemented
 
@@ -50,7 +63,7 @@ untrusted input.
 
 ## Requirements
 
-- Rust 1.95.0 or newer
+- Rust 1.95.0 or newer (MSRV)
 - A C toolchain when building the Capstone backend
 
 ## Installation
@@ -59,18 +72,14 @@ Default parsers (ELF, PE, thin Mach-O, Java class/JAR):
 
 ```toml
 [dependencies]
-threatflux-binary-analysis = "0.3"
+threatflux-binary-analysis = "0.4"
 ```
 
 Select only the formats and analysis backends you need:
 
 ```toml
 [dependencies]
-threatflux-binary-analysis = {
-    version = "0.3",
-    default-features = false,
-    features = ["elf", "disasm-iced", "serde-support"]
-}
+threatflux-binary-analysis = { version = "0.4", default-features = false, features = ["elf", "disasm-iced", "serde-support"] }
 ```
 
 ### Feature flags
@@ -92,8 +101,8 @@ threatflux-binary-analysis = {
 | <code>serde-support</code>     |   no    | Serde derives and JSON helpers                              |
 
 Cargo features are compile-time capabilities. Setting an
-<code>AnalysisConfig</code> boolean does not enable a missing feature. Version
-0.3 defaults to parser-only analysis: every optional runtime switch is false.
+<code>AnalysisConfig</code> boolean does not enable a missing feature. The
+default configuration is parser-only: every optional runtime switch is false.
 To run an optional analysis, compile its Cargo feature and set its runtime
 switch. Requesting a capability that was not compiled returns
 <code>BinaryError::FeatureNotAvailable</code>.
@@ -201,6 +210,36 @@ prints the preview directly and can therefore be partial; production callers
 can use <code>Disassembler::disassemble_section</code> or pass a validated byte
 range to <code>disassemble</code>.
 
+A byte range does not carry the byte order of its instructions. MIPS, PowerPC, and
+ARM code can be big-endian, and a disassembler from <code>new</code> or
+<code>with_config</code> decodes bytes as little-endian. Create it with
+<code>for_binary</code> for ranges of a parsed file, or set the order of bytes that
+come without a file.
+
+Both methods come with the first release after 0.4.4. Version 0.4.4 and earlier
+decode every file as little-endian and do not have them, so until that release the
+example needs a checkout of this repository, or a Git dependency on it:
+
+```rust
+use threatflux_binary_analysis::{
+    BinaryFile, Result,
+    disasm::{Disassembler, DisassemblyConfig},
+    types::{Architecture, Endianness, Instruction},
+};
+
+// A checked range of a parsed file
+fn from_file(binary: &BinaryFile, code: &[u8], address: u64) -> Result<Vec<Instruction>> {
+    Disassembler::for_binary(binary, DisassemblyConfig::default())?.disassemble(code, address)
+}
+
+// Big-endian MIPS code without a file
+fn from_bytes(code: &[u8], address: u64) -> Result<Vec<Instruction>> {
+    Disassembler::new(Architecture::Mips)?
+        .with_endianness(Endianness::Big)
+        .disassemble(code, address)
+}
+```
+
 ## Security and resource boundaries
 
 Treat every parsed file as adversarial:
@@ -215,8 +254,9 @@ Treat every parsed file as adversarial:
   and format implementations may retain additional owned data.
 - ELF, PE, Mach-O, Java/JAR, and WebAssembly parsing rejects more than 100,000
   structural/output records, names longer than 4 KiB, or more than 32 MiB of
-  aggregate owned name bytes per parse. JAR central-directory inspection has
-  the tighter 50,000-entry limit described above.
+  aggregate owned name bytes per parse.
+- A JAR with more than 50,000 entries is not inspected as Java:
+  <code>BinaryFile::parse</code> returns it as raw data instead of an error.
 - Run hostile inputs in a separate process with OS-level memory, CPU, and wall
   time limits. The API has no cancellation or timeout mechanism.
 - Do not treat a successful parse, a low heuristic score, or absence of a

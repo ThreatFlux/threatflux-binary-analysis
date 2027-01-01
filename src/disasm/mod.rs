@@ -5,7 +5,7 @@
 
 use crate::{
     AnalysisConfig, BinaryError, BinaryFile, Result,
-    types::{Architecture, Instruction, InstructionCategory, Section},
+    types::{Architecture, BinaryFormat, Endianness, Instruction, InstructionCategory, Section},
 };
 
 #[cfg(feature = "disasm-capstone")]
@@ -61,15 +61,16 @@ impl Default for DisassemblyConfig {
 pub struct Disassembler {
     config: DisassemblyConfig,
     architecture: Architecture,
+    /// Byte order of the instructions; `Unknown` until a caller or binary says.
+    endian: Endianness,
+    /// Whether a caller set `endian`, so that it wins over that of a binary.
+    explicit_endian: bool,
 }
 
 impl Disassembler {
     /// Create a new disassembler for the specified architecture
     pub fn new(architecture: Architecture) -> Result<Self> {
-        Ok(Self {
-            config: DisassemblyConfig::default(),
-            architecture,
-        })
+        Self::with_config(architecture, DisassemblyConfig::default())
     }
 
     /// Create disassembler with custom configuration
@@ -77,7 +78,39 @@ impl Disassembler {
         Ok(Self {
             config,
             architecture,
+            endian: Endianness::Unknown,
+            explicit_endian: false,
         })
+    }
+
+    /// Create a disassembler for the architecture and instruction byte order of
+    /// a parsed binary
+    ///
+    /// [`Self::disassemble`] and [`Self::disassemble_at`] use that byte order for
+    /// raw bytes. [`Self::disassemble_section`] follows the binary it is given, so
+    /// the disassembler can be reused for another file of the same architecture.
+    pub fn for_binary(binary: &BinaryFile, config: DisassemblyConfig) -> Result<Self> {
+        let architecture = binary.architecture();
+        let mut disassembler = Self::with_config(architecture, config)?;
+        disassembler.endian = instruction_endianness(binary, architecture);
+        Ok(disassembler)
+    }
+
+    /// Set the byte order of the instructions
+    ///
+    /// This order wins over that of any binary. [`Endianness::Unknown`] takes back
+    /// an order that was set or found before: [`Self::disassemble_section`] then
+    /// follows the binary it is given, and the other methods decode little-endian
+    /// code, as without this call on a disassembler from [`Self::new`].
+    ///
+    /// The order matters for ARM, MIPS and PowerPC only: x86 and AArch64
+    /// instructions are little-endian on every system. A big-endian ARM image of the
+    /// BE8 kind has little-endian instructions, which [`Self::for_binary`] detects.
+    #[must_use]
+    pub fn with_endianness(mut self, endian: Endianness) -> Self {
+        self.endian = endian;
+        self.explicit_endian = endian != Endianness::Unknown;
+        self
     }
 
     /// Disassemble binary code
@@ -96,9 +129,13 @@ impl Disassembler {
 
         match engine {
             #[cfg(feature = "disasm-capstone")]
-            DisassemblyEngine::Capstone => {
-                capstone_engine::disassemble(data, address, self.architecture, &self.config)
-            }
+            DisassemblyEngine::Capstone => capstone_engine::disassemble(
+                data,
+                address,
+                self.architecture,
+                self.endian,
+                &self.config,
+            ),
             #[cfg(feature = "disasm-iced")]
             DisassemblyEngine::Iced => {
                 iced_engine::disassemble(data, address, self.architecture, &self.config)
@@ -107,7 +144,13 @@ impl Disassembler {
                 // Try available engines in order of preference
                 #[cfg(feature = "disasm-capstone")]
                 {
-                    capstone_engine::disassemble(data, address, self.architecture, &self.config)
+                    capstone_engine::disassemble(
+                        data,
+                        address,
+                        self.architecture,
+                        self.endian,
+                        &self.config,
+                    )
                 }
                 #[cfg(all(feature = "disasm-iced", not(feature = "disasm-capstone")))]
                 {
@@ -132,6 +175,11 @@ impl Disassembler {
         for section in binary.sections() {
             if section.name == section_name {
                 let data = section_file_data(binary, section, 0, None)?;
+                if !self.explicit_endian {
+                    return Self::with_config(self.architecture, self.config.clone())?
+                        .with_endianness(instruction_endianness(binary, self.architecture))
+                        .disassemble(data, section.address);
+                }
                 return self.disassemble(data, section.address);
             }
         }
@@ -204,6 +252,50 @@ impl Disassembler {
     }
 }
 
+/// Byte order of a binary's instructions, which can differ from its data.
+pub(crate) fn instruction_endianness(
+    binary: &BinaryFile,
+    architecture: Architecture,
+) -> Endianness {
+    let endian = binary.metadata().endian;
+    if architecture == Architecture::Arm
+        && endian == Endianness::Big
+        && binary.format() == BinaryFormat::Elf
+        && is_arm_be8(binary.data())
+    {
+        return Endianness::Little;
+    }
+    endian
+}
+
+/// Whether a big-endian ELF file is a 32-bit ARM file with `EF_ARM_BE8`, the mark
+/// that the linker stored the instructions in little-endian order (ARM ELF ABI).
+///
+/// An architecture hint can ask for ARM code in any file, and the flags of other
+/// files have another meaning or another place.
+fn is_arm_be8(data: &[u8]) -> bool {
+    const CLASS_OFFSET: usize = 4;
+    const ELFCLASS32: u8 = 1;
+    const MACHINE_OFFSET: usize = 18;
+    const EM_ARM: u16 = 40;
+    const FLAGS_OFFSET: usize = 36;
+    const EF_ARM_BE8: u32 = 0x0080_0000;
+
+    let Some(header) = data.first_chunk::<{ FLAGS_OFFSET + 4 }>() else {
+        return false;
+    };
+    let machine = [header[MACHINE_OFFSET], header[MACHINE_OFFSET + 1]];
+    let flags = [
+        header[FLAGS_OFFSET],
+        header[FLAGS_OFFSET + 1],
+        header[FLAGS_OFFSET + 2],
+        header[FLAGS_OFFSET + 3],
+    ];
+    header[CLASS_OFFSET] == ELFCLASS32
+        && u16::from_be_bytes(machine) == EM_ARM
+        && u32::from_be_bytes(flags) & EF_ARM_BE8 != 0
+}
+
 /// Resolve a checked file-backed range within a section.
 ///
 /// `Section::data` is only an inline preview for small sections. Analysis must use
@@ -262,6 +354,7 @@ pub fn disassemble_binary(
     config: &AnalysisConfig,
 ) -> Result<Vec<Instruction>> {
     let architecture = config.architecture_hint.unwrap_or(binary.architecture());
+    let endian = instruction_endianness(binary, architecture);
     let mut disasm_config = DisassemblyConfig {
         engine: config.disassembly_engine,
         max_instructions: config.max_disassembly_instructions,
@@ -303,7 +396,8 @@ pub fn disassemble_binary(
         };
         remaining_bytes -= data.len();
         disasm_config.max_instructions = remaining_instructions;
-        let disassembler = Disassembler::with_config(architecture, disasm_config.clone())?;
+        let disassembler =
+            Disassembler::with_config(architecture, disasm_config.clone())?.with_endianness(endian);
 
         match disassembler.disassemble(data, section.address) {
             Ok(mut instructions) => {

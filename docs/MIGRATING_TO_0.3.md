@@ -1,18 +1,24 @@
 # Migrating from 0.2 to 0.3
 
-Version 0.3.0 has been published on crates.io since 2026-08-03 and replaces
-0.2.0 as the current release line.
+This guide covers the breaking changes between 0.2 and 0.3. Version 0.4.0 only
+added the versioned PE static metadata API, so the same steps apply when moving
+from 0.2 straight to the current 0.4 line.
+
+Releases after 0.4.4 decode big-endian MIPS, PowerPC, and ARM code in its own byte
+order. If you compare instructions, control-flow graphs, or call graphs with saved
+results, those of such files differ. The [changelog](../CHANGELOG.md) lists this as
+a fix for big-endian files.
 
 The 0.3 line tightens untrusted-input behavior and removes placeholder APIs.
 Review the changes below before updating a dependency requirement.
 
 ## Dependency version
 
-Update the requirement to the 0.3 line:
+Update the requirement to the current line:
 
 ```toml
 [dependencies]
-threatflux-binary-analysis = "0.3"
+threatflux-binary-analysis = "0.4"
 ```
 
 The minimum supported Rust version remains 1.95.0. The crate now uses Rust 2024
@@ -33,10 +39,7 @@ To use an optional analysis, both layers must opt in:
 
 ```toml
 [dependencies]
-threatflux-binary-analysis = {
-    version = "0.3",
-    features = ["entropy-analysis"]
-}
+threatflux-binary-analysis = { version = "0.4", features = ["entropy-analysis"] }
 ```
 
 ```rust
@@ -194,7 +197,8 @@ Behavioral corrections can change results for the same bytes:
   <code>PE\0\0</code> signature; an MZ prefix alone can fall back to raw.
 - PE section, symbol, import, and export addresses are now absolute image
   virtual addresses instead of mixing RVAs with absolute addresses.
-- JAR inspection rejects more than 50,000 entries and requires a class file.
+- JAR inspection requires a class file and skips archives with more than 50,000
+  entries. Other ZIP input parses as raw data.
 - Java class detection now requires a plausible fixed header (major version at
   least 45 and a nonzero constant-pool count), and universal Mach-O headers win
   the shared <code>CAFEBABE</code> magic ambiguity.
@@ -257,7 +261,7 @@ without the <code>serde-support</code> feature returns
 
 ## Upgrade checklist
 
-- Update the Cargo requirement to <code>0.3</code>.
+- Update the Cargo requirement to <code>0.4</code>.
 - Add runtime opt-ins for every optional analysis you intend to run.
 - Handle <code>FeatureNotAvailable</code> and <code>InputTooLarge</code>.
 - Set <code>max_disassembly_instructions</code> and add it to exhaustive config

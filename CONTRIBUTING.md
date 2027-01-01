@@ -18,8 +18,6 @@ issue tracker.
 - Read [API.md](API.md) and
   [Analysis boundaries](docs/ANALYSIS_BOUNDARIES.md). Capability claims in a
   change must match the implementation.
-- For changes relative to the published 0.2.x line, read
-  [Migrating to 0.3](docs/MIGRATING_TO_0.3.md).
 
 ## Development setup
 
@@ -39,9 +37,15 @@ Install rustfmt and Clippy:
 rustup component add rustfmt clippy
 ```
 
-The all-features build may need Capstone development files and
-<code>pkg-config</code>. See [DEVELOPMENT.md](DEVELOPMENT.md) for platform
-prerequisites and optional tooling.
+Install the pinned Cargo tools that the security and feature checks use:
+
+```console
+make tools
+```
+
+The all-features build compiles the bundled Capstone sources, so it needs a C
+compiler. See [DEVELOPMENT.md](DEVELOPMENT.md) for prerequisites and optional
+tooling.
 
 ## Make a change
 
@@ -122,8 +126,8 @@ State whether a change operates on:
 - heuristic string/name/import rules.
 
 Tests should cover invalid/non-file-backed section ranges, stripped binaries,
-unsupported architectures, instruction limits, and partial analysis. Graph and heuristic
-outputs must be described as best effort unless completeness is demonstrably
+unsupported architectures, both instruction byte orders where the architecture has
+them, instruction limits, and partial analysis. Graph and heuristic outputs must be described as best effort unless completeness is demonstrably
 established.
 
 For security rules, include benign counterexamples and document expected false

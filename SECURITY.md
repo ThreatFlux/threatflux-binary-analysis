@@ -8,9 +8,9 @@ disassembly, or unsafe invariants are in scope for private reporting.
 
 | Line            | Status                                    |
 | --------------- | ----------------------------------------- |
-| 0.3.x           | Current published line (crates.io)        |
-| 0.2.x           | Previous line; fixes only where practical |
-| 0.1.x and older | No longer supported                       |
+| 0.4.x           | Current published line (crates.io)        |
+| 0.3.x           | Previous line; fixes only where practical |
+| 0.2.x and older | No longer supported                       |
 
 Security fixes target the current published line and, where practical, the
 previous line. An advisory will identify the exact affected and fixed versions.
@@ -70,9 +70,9 @@ The crate is a static-analysis library, not a sandbox.
 - Calling <code>analyze_binary</code> enforces the same limit, but a
   pre-existing <code>BinaryFile</code> has already been parsed and copied.
 - Format parsers reject more than 100,000 structural/output records, names over
-  4 KiB, or more than 32 MiB of aggregate copied names per parse. JAR metadata
-  has a separate 50,000-entry ceiling.
-- Unknown non-empty input is accepted as <code>Raw</code>.
+  4 KiB, or more than 32 MiB of aggregate copied names per parse.
+- Unknown non-empty input is accepted as <code>Raw</code>. So is a JAR with more
+  than 50,000 entries, which is not inspected.
 - Optional graph and heuristic stages can perform attacker-influenced work.
 - Archive/compression handling and memory mapping have additional constraints.
 - Memory-map construction is unsafe because callers must keep the backing file
@@ -156,8 +156,9 @@ OS policy.
 
 ## Archives and compression
 
-Java archive detection opens ZIP metadata, iterates entries, and rejects
-archives with more than 50,000 entries. Apply the tighter limits required by
+Java archive detection opens ZIP metadata and iterates entries. An archive that
+declares more than 50,000 entries is not inspected and is returned as
+<code>Raw</code>, not as an error. Apply the tighter limits required by
 your application even though class bodies are not decoded.
 
 For gzip/zlib data, <code>decompress</code> has a 64 MiB expanded-output limit;

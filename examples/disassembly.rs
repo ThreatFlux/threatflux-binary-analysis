@@ -32,7 +32,7 @@ fn main() -> Result<()> {
     };
 
     // Create disassembler
-    let disassembler = Disassembler::with_config(binary.architecture(), config)?;
+    let disassembler = Disassembler::for_binary(&binary, config)?;
 
     println!("\n=== Disassembly Analysis ===");
 

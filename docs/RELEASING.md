@@ -45,13 +45,18 @@ The release path depends on three settings outside this repository's source:
    ThreatFlux reusable auto-release workflow. The GitHub App opens or refreshes
    a release pull request from <code>automation/release</code> with the version
    bump. The proposal goes through the required owner review and normal merge.
+   It does not edit <code>CHANGELOG.md</code>. Before merging it, move the
+   <code>Unreleased</code> entries into a dated section for the new version in a
+   separate pull request. <code>release.yml</code> uses that section as the release
+   notes.
 3. After <code>CI</code> and <code>Security</code> pass on the merged
    <code>main</code> commit, <code>Auto Release</code> checks that its manifest
    version covers the strongest conventional-commit bump since the last stable
-   tag. If more changes require a higher version, merge a reviewed version
-   correction before retrying. Auto Release then tags the tested commit with
-   <code>v&lt;version&gt;</code> and creates the GitHub Release. The App-pushed
-   tag starts <code>release.yml</code> through its
+   tag. If more changes require a higher version, merge a reviewed correction of
+   the version and of its <code>CHANGELOG.md</code> heading before retrying.
+   Auto Release then tags the tested commit with <code>v&lt;version&gt;</code> and
+   creates the GitHub Release. The App-pushed tag starts
+   <code>release.yml</code> through its
    <code>push: tags</code> trigger, so nothing is dispatched and the release
    workflow runs exactly once. Only if a release falls back to
    <code>GITHUB_TOKEN</code>, whose tag pushes start no workflows, does Auto
@@ -89,8 +94,9 @@ commit, tag, GitHub Release, or crates.io version:
 gh workflow run auto-release.yml --ref main -f version_bump=auto -f dry_run=true
 
 # Build every target, package the crate, generate the SBOM, and run
-# `cargo publish --dry-run` for the commit on main.
-gh workflow run release.yml --ref main -f version=0.3.1 -f dry_run=true
+# `cargo publish --dry-run` for the commit on main. Replace 0.4.5 with the version
+# to rehearse; the workflow rejects placeholders such as X.Y.Z.
+gh workflow run release.yml --ref main -f version=0.4.5 -f dry_run=true
 ```
 
 A dry run of <code>release.yml</code> warns, rather than fails, when the
@@ -99,7 +105,9 @@ the manifest version.
 
 ## Manual release
 
-Use this path for prereleases or to establish an initial stable release tag.
+Use this path for prereleases or to establish an initial stable release tag. A
+version with a prerelease suffix gets a tag and a GitHub prerelease but is not
+published to crates.io.
 
 To release without Auto Release, first merge a pull request that sets the
 <code>Cargo.toml</code> version and moves the matching entries into a dated

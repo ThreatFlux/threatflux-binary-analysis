@@ -3,23 +3,24 @@
 use super::{DisassemblyConfig, analyze_control_flow, categorize_instruction};
 use crate::{
     BinaryError, Result,
-    types::{Architecture, ControlFlow as FlowType, Instruction},
+    types::{Architecture, ControlFlow as FlowType, Endianness, Instruction},
 };
 use capstone::prelude::*;
-use capstone::{Arch, Mode};
+use capstone::{Arch, Endian, Mode};
 
 /// Disassemble binary data using Capstone engine
 pub fn disassemble(
     data: &[u8],
     address: u64,
     architecture: Architecture,
+    endian: Endianness,
     config: &DisassemblyConfig,
 ) -> Result<Vec<Instruction>> {
     if config.max_instructions == 0 || data.is_empty() {
         return Ok(Vec::new());
     }
 
-    let cs = create_capstone_engine(architecture)?;
+    let cs = create_capstone_engine(architecture, endian)?;
 
     let instructions = cs
         .disasm_count(data, address, config.max_instructions)
@@ -64,8 +65,8 @@ pub fn disassemble(
     Ok(result)
 }
 
-/// Create Capstone engine for the specified architecture
-fn create_capstone_engine(architecture: Architecture) -> Result<Capstone> {
+/// Create Capstone engine for the specified architecture and instruction byte order
+fn create_capstone_engine(architecture: Architecture, endian: Endianness) -> Result<Capstone> {
     let (arch, mode) = match architecture {
         Architecture::X86 => (Arch::X86, Mode::Mode32),
         Architecture::X86_64 => (Arch::X86, Mode::Mode64),
@@ -83,7 +84,13 @@ fn create_capstone_engine(architecture: Architecture) -> Result<Capstone> {
         }
     };
 
-    Capstone::new_raw(arch, mode, std::iter::empty(), None)
+    // x86 and AArch64 instructions are little-endian even where data is not.
+    let endian = match (arch, endian) {
+        (Arch::ARM | Arch::MIPS | Arch::PPC, Endianness::Big) => Endian::Big,
+        _ => Endian::Little,
+    };
+
+    Capstone::new_raw(arch, mode, std::iter::empty(), Some(endian))
         .map_err(|e| BinaryError::disassembly(format!("Failed to create Capstone engine: {}", e)))
 }
 
@@ -93,7 +100,7 @@ mod tests {
 
     #[test]
     fn test_capstone_engine_creation() {
-        let result = create_capstone_engine(Architecture::X86_64);
+        let result = create_capstone_engine(Architecture::X86_64, Endianness::Little);
         assert!(result.is_ok());
     }
 
@@ -103,7 +110,13 @@ mod tests {
 
         // Simple x86-64 NOP instruction
         let data = &[0x90];
-        let result = disassemble(data, 0x1000, Architecture::X86_64, &config);
+        let result = disassemble(
+            data,
+            0x1000,
+            Architecture::X86_64,
+            Endianness::Little,
+            &config,
+        );
 
         if let Ok(instructions) = result {
             assert!(!instructions.is_empty());
@@ -114,7 +127,7 @@ mod tests {
 
     #[test]
     fn test_unsupported_architecture() {
-        let result = create_capstone_engine(Architecture::Unknown);
+        let result = create_capstone_engine(Architecture::Unknown, Endianness::Little);
         assert!(result.is_err());
     }
 
@@ -127,7 +140,14 @@ mod tests {
 
         // Function prologue + epilogue: push rbp; mov rbp, rsp; ret
         let data = &[0x55, 0x48, 0x89, 0xe5, 0xc3];
-        let result = disassemble(data, 0x1000, Architecture::X86_64, &config).unwrap();
+        let result = disassemble(
+            data,
+            0x1000,
+            Architecture::X86_64,
+            Endianness::Little,
+            &config,
+        )
+        .unwrap();
 
         assert_eq!(result.len(), 3);
         assert_eq!(result[0].mnemonic, "push");
@@ -149,7 +169,14 @@ mod tests {
         ];
 
         for (data, expected_size) in test_cases {
-            let result = disassemble(data, base_addr, Architecture::X86_64, &config).unwrap();
+            let result = disassemble(
+                data,
+                base_addr,
+                Architecture::X86_64,
+                Endianness::Little,
+                &config,
+            )
+            .unwrap();
             assert_eq!(result[0].size, expected_size);
             assert_eq!(result[0].bytes.len(), expected_size);
             assert_eq!(result[0].bytes, data);
@@ -164,9 +191,15 @@ mod tests {
         };
 
         assert!(
-            disassemble(&[0x90], 0x1000, Architecture::X86_64, &config)
-                .unwrap()
-                .is_empty()
+            disassemble(
+                &[0x90],
+                0x1000,
+                Architecture::X86_64,
+                Endianness::Little,
+                &config
+            )
+            .unwrap()
+            .is_empty()
         );
     }
 
@@ -177,8 +210,14 @@ mod tests {
             analyze_control_flow: true,
             ..DisassemblyConfig::default()
         };
-        let instructions =
-            disassemble(&[0xe8, 0, 0, 0, 0], 0x1000, Architecture::X86_64, &config).unwrap();
+        let instructions = disassemble(
+            &[0xe8, 0, 0, 0, 0],
+            0x1000,
+            Architecture::X86_64,
+            Endianness::Little,
+            &config,
+        )
+        .unwrap();
 
         assert!(instructions[0].operands.is_empty());
         assert_eq!(instructions[0].flow, FlowType::Call(0x1005));

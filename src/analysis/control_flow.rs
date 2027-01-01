@@ -6,17 +6,13 @@
 
 use crate::{
     BinaryError, BinaryFile, Result,
-    disasm::{Disassembler, DisassemblyConfig, section_file_data},
+    disasm::{Disassembler, DisassemblyConfig, instruction_endianness, section_file_data},
     types::{
         Architecture, BasicBlock, ComplexityMetrics, ControlFlow as FlowType, ControlFlowGraph,
         Function, Instruction,
     },
 };
 use std::collections::{HashMap, HashSet};
-
-// Note: petgraph integration planned for future advanced CFG analysis
-// #[cfg(feature = "control-flow")]
-// use petgraph::{Directed, Graph};
 
 /// Control flow analyzer
 #[derive(Clone)]
@@ -418,7 +414,8 @@ impl ControlFlowAnalyzer {
                         max_instructions,
                         ..DisassemblyConfig::default()
                     },
-                )?;
+                )?
+                .with_endianness(instruction_endianness(binary, self.architecture));
                 return disassembler.disassemble_at(data, function.start_address, length);
             }
         }

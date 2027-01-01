@@ -1,8 +1,8 @@
 # ThreatFlux Binary Analysis API Guide
 
-This guide describes the public API of the 0.3 line, published on crates.io
-since 0.3.0 (2026-08-03). See
-[Migrating to 0.3](docs/MIGRATING_TO_0.3.md) for intentional API changes.
+This guide describes the public API of the 0.4 line. See
+[Migrating from 0.2 to 0.3](docs/MIGRATING_TO_0.3.md) for the last breaking API
+changes; 0.4 added the versioned PE static metadata API without removing any.
 Generated Rust documentation remains the item-by-item reference:
 
 ```console
@@ -84,7 +84,8 @@ WebAssembly parsing share public hard ceilings of
 <code>formats::MAX_OWNED_NAME_BYTES</code> (32 MiB of copied names per parse).
 Inputs above a ceiling return <code>InvalidData</code>. JAR preflight separately
 limits the central directory to 50,000 entries before <code>zip</code> builds its
-file table.
+file table; see [Format detection](#format-detection) for what happens to a
+larger archive.
 
 ### EnrichedBinaryFile and StaticMetadataReport
 
@@ -145,7 +146,11 @@ Java feature is enabled.
   magic can be detected without their parser feature; a subsequent parse then
   returns <code>UnsupportedFormat</code>.
 - A ZIP is treated as Java only when a <code>.class</code> entry is found.
-- JAR inspection rejects archives with more than 50,000 entries.
+- An archive with more than 50,000 entries, a ZIP64 archive, or a multi-disk
+  archive is not inspected as a JAR, so detection returns
+  <code>BinaryFormat::Raw</code>. Calling <code>formats::parse_binary</code> with
+  <code>BinaryFormat::Java</code> on the same bytes returns
+  <code>InvalidData</code>.
 - An MZ prefix without a valid checked PE signature falls through to raw data.
 
 Use an explicit application allowlist after parsing. Classification as raw data
@@ -208,16 +213,15 @@ remains unset through this path. Call the security module directly when needed.
 Enable one or both engines:
 
 ```toml
-threatflux-binary-analysis = {
-    version = "0.3",
-    features = ["disasm-capstone", "disasm-iced"]
-}
+threatflux-binary-analysis = { version = "0.4", features = ["disasm-capstone", "disasm-iced"] }
 ```
 
 <code>Disassembler</code> provides:
 
 - <code>new(architecture)</code>
 - <code>with_config(architecture, config)</code>
+- <code>for_binary(binary, config)</code> (releases after 0.4.4)
+- <code>with_endianness(endian)</code> (releases after 0.4.4)
 - <code>disassemble(data, base_address)</code>
 - <code>disassemble_at(data, base_address, length)</code>
 - <code>disassemble_section(binary, section_name)</code>
@@ -229,8 +233,29 @@ end-exclusive address cannot be represented by <code>u64</code>.
 
 In Auto mode, x86/x86-64 prefers iced when it is compiled; otherwise it uses
 Capstone. Non-x86 input requires Capstone. The current Capstone adapter supports
-x86, x86-64, ARM, ARM64, MIPS32/64, and PowerPC32/64. The iced adapter supports
-x86 and x86-64.
+x86, x86-64, ARM, ARM64, MIPS32/64, and PowerPC32/64. The iced adapter supports x86 and x86-64.
+
+Version 0.4.4 and earlier decode all code as little-endian. The releases after it
+follow the byte order of the code:
+
+MIPS, PowerPC, and ARM code can be big-endian. The high-level helper, both graph
+analyzers, <code>disassemble_section</code>, and <code>for_binary</code> take the
+instruction byte order from the parsed file. That includes ARM BE8 images, whose
+data is big-endian and whose instructions are not. AArch64 instructions are always
+little-endian. <code>disassemble</code> and <code>disassemble_at</code> on a
+disassembler made with <code>new</code> or <code>with_config</code> see only bytes
+and decode them as little-endian; set <code>with_endianness</code> for big-endian
+code. <code>disassemble_section</code> follows the binary it is given, even on a
+disassembler made with <code>for_binary</code> from another file, unless
+<code>with_endianness</code> set an order. <code>Endianness::Little</code> and
+<code>Endianness::Big</code> win over any binary. <code>Endianness::Unknown</code>
+clears the order: <code>disassemble_section</code> follows its binary again, and
+<code>disassemble</code> and <code>disassemble_at</code> decode little-endian code,
+also on a disassembler made with <code>for_binary</code>.
+
+The high-level helper returns no instructions for raw input, even with an
+architecture hint, because a raw file has no executable section. Decode raw bytes
+with <code>Disassembler::new(architecture)?.disassemble(data, address)</code>.
 
 <code>disassemble_section</code> and the high-level binary helper resolve
 checked file-backed section ranges against <code>BinaryFile</code>'s full owned
@@ -249,10 +274,12 @@ The <code>control-flow</code> feature enables Capstone as well as the two
 analysis modules.
 
 <code>ControlFlowAnalyzer</code> discovers functions from parsed function
-symbols, falling back to an estimated entry-point function in limited cases. It
-then disassembles checked ranges from the full owned bytes, splits basic blocks,
-and computes graph and complexity fields. <code>CallGraphAnalyzer</code> uses
-similar function discovery and direct-call extraction.
+symbols that have a nonzero size. When there are none, it uses the entry point
+with an estimated size of 1,000 bytes. It then disassembles checked ranges from
+the full owned bytes, splits basic blocks, and computes graph and complexity
+fields. <code>CallGraphAnalyzer</code> uses the same symbols, always adds the entry
+point when there is one, and extracts direct calls. Mach-O symbols carry no size,
+so for Mach-O input both analyzers have only the entry point to start from.
 
 The low-level analyzers reject work above explicit aggregate limits rather than
 returning a truncated graph:
