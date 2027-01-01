@@ -6,6 +6,8 @@ All notable changes are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.4.5] - 2027-01-01
+
 ### Added
 
 - Added `Disassembler::with_endianness` for raw code bytes and
@@ -231,7 +233,8 @@ All notable changes are documented here. This project follows
 
 - Example and Clippy compatibility issues in the initial release series.
 
-[Unreleased]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.4.5...HEAD
+[0.4.5]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.4.4...v0.4.5
 [0.4.0]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.3.3...v0.4.0
 [0.3.2]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/ThreatFlux/threatflux-binary-analysis/compare/v0.3.0...v0.3.1
