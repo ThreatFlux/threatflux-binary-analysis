@@ -44,7 +44,7 @@ jobs:
     name: Verify automatic release version floor
     if: >-
       (github.event_name == 'workflow_dispatch' && (inputs.dry_run || github.ref == 'refs/heads/main')) ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      (github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -81,7 +81,7 @@ jobs:
       actions: write # Dispatches release.yml if a release falls back to GITHUB_TOKEN.
       contents: write # Pushes the release proposal branch and tag, and creates the GitHub Release.
       pull-requests: write # Required by the reusable workflow's release-PR mode.
-    uses: ThreatFlux/github_actions/.github/workflows/reusable-auto-release.yml@d4d335dabff8c5ca0462792affc779eae4650f36  # v0.9.0
+    uses: ThreatFlux/github_actions/.github/workflows/reusable-auto-release.yml@68e807e963b9ad8d5b026173f4960621b01c15d2  # v0.9.1
     with:
       bump: ${{ github.event.inputs.version_bump || 'auto' }}
       # Repositories that use this crate only see a changed requirement once it is published.
