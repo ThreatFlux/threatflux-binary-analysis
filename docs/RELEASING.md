@@ -55,7 +55,10 @@ The release path depends on three settings outside this repository's source:
    tag. If more changes require a higher version, merge a reviewed correction of
    the version and of its <code>CHANGELOG.md</code> heading before retrying.
    Auto Release then tags the tested commit with <code>v&lt;version&gt;</code> and
-   creates the GitHub Release. The App-pushed tag starts
+   creates the GitHub Release, also if <code>main</code> has moved on by then. If
+   <code>CI</code> or <code>Security</code> fails on a merged version,
+   <code>Auto Release</code> names the version and fails, or only warns if both
+   also started for a newer commit. The App-pushed tag starts
    <code>release.yml</code> through its
    <code>push: tags</code> trigger, so nothing is dispatched and the release
    workflow runs exactly once. Only if a release falls back to
