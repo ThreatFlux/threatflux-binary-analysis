@@ -45,9 +45,9 @@ The release path depends on three settings outside this repository's source:
    ThreatFlux reusable auto-release workflow. The GitHub App opens or refreshes
    a release pull request from <code>automation/release</code> with the version
    bump. The proposal goes through the required owner review and normal merge.
-   It does not edit <code>CHANGELOG.md</code>. Before merging it, move the
-   <code>Unreleased</code> entries into a dated section for the new version in a
-   separate pull request. <code>release.yml</code> uses that section as the release
+   It also moves the <code>Unreleased</code> entries of <code>CHANGELOG.md</code>
+   into a dated section for the new version, or lists the commits there when
+   nothing is waiting. <code>release.yml</code> uses that section as the release
    notes.
 3. After <code>CI</code> and <code>Security</code> pass on the merged
    <code>main</code> commit, <code>Auto Release</code> checks that its manifest
