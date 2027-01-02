@@ -4,6 +4,10 @@ All notable changes are documented here. This project follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+Versions 0.3.3 and 0.4.1 to 0.4.4 have no section here.
+[GitHub Releases](https://github.com/ThreatFlux/threatflux-binary-analysis/releases)
+has their notes.
+
 ## [Unreleased]
 
 ## [0.4.5] - 2027-01-01
